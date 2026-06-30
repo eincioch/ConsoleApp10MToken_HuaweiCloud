@@ -1,0 +1,144 @@
+@page "/"
+@page "/chat"
+@using ChatApp.Web.Models
+@using ChatApp.Web.Services
+@inject ChatService ChatService
+@inject IJSRuntime JS
+@rendermode InteractiveServer
+
+<PageTitle>Chat IA</PageTitle>
+
+<div class="chat-container">
+    <header class="chat-header">
+        <div class="chat-header-info">
+            <span class="chat-avatar">🤖</span>
+            <div>
+                <h1>Asistente IA</h1>
+                <span class="chat-status">@(_isLoading ? "Escribiendo…" : "En línea")</span>
+            </div>
+        </div>
+        <div class="chat-header-actions">
+            <span class="token-badge" title="Tokens consumidos en esta sesión">
+                🔢 @_sessionTokens.ToString("N0") tokens
+            </span>
+            <button class="btn-clear" @onclick="ClearChat" disabled="@_isLoading" title="Nueva conversación">
+                🗑️ Limpiar
+            </button>
+        </div>
+    </header>
+
+    <div class="chat-messages" id="chatMessages">
+        @if (_messages.Count == 0)
+        {
+            <div class="chat-empty">
+                <span class="chat-empty-icon">💬</span>
+                <p>¡Hola! Soy tu asistente. ¿En qué puedo ayudarte hoy?</p>
+            </div>
+        }
+
+        @foreach (var msg in _messages)
+        {
+            <div class="message @(msg.IsUser ? "message-user" : "message-assistant")">
+                <div class="message-bubble">
+                    <div class="message-content">@msg.Content</div>
+                    <div class="message-meta">
+                        <span class="message-time">@msg.Timestamp.ToString("HH:mm")</span>
+                        @if (msg.IsAssistant && msg.Usage is not null)
+                        {
+                            <span class="message-tokens"
+                                  title="@($"Entrada: {msg.Usage.PromptTokens} · Salida: {msg.Usage.CompletionTokens}")">
+                                🔢 @msg.Usage.TotalTokens tokens
+                            </span>
+                        }
+                    </div>
+                </div>
+            </div>
+        }
+
+        @if (_isLoading)
+        {
+            <div class="message message-assistant">
+                <div class="message-bubble">
+                    <div class="typing-indicator">
+                        <span></span><span></span><span></span>
+                    </div>
+                </div>
+            </div>
+        }
+    </div>
+
+    <footer class="chat-input-area">
+        <textarea
+            @bind="_input"
+            @bind:event="oninput"
+            @onkeydown="HandleKeyDown"
+            placeholder="Escribe un mensaje…"
+            rows="1"
+            disabled="@_isLoading"
+            class="chat-input"></textarea>
+        <button class="btn-send"
+                @onclick="SendAsync"
+                disabled="@(_isLoading || string.IsNullOrWhiteSpace(_input))"
+                title="Enviar">
+            ➤
+        </button>
+    </footer>
+</div>
+
+@code {
+    private readonly List<ChatMessage> _messages = new();
+    private string _input = string.Empty;
+    private bool _isLoading;
+    private int _sessionTokens;
+
+    private async Task SendAsync()
+    {
+        var text = _input?.Trim();
+        if (string.IsNullOrWhiteSpace(text) || _isLoading)
+            return;
+
+        _messages.Add(new ChatMessage { Role = "user", Content = text });
+        _input = string.Empty;
+        _isLoading = true;
+        await ScrollToBottomAsync();
+
+        var reply = await ChatService.SendMessageAsync(_messages);
+
+        // Acumula los tokens consumidos en la sesión.
+        if (reply.Usage is not null)
+        {
+            _sessionTokens += reply.Usage.TotalTokens;
+        }
+
+        _messages.Add(new ChatMessage
+        {
+            Role = "assistant",
+            Content = reply.Content,
+            Usage = reply.Usage
+        });
+        _isLoading = false;
+        await ScrollToBottomAsync();
+    }
+
+    private async Task HandleKeyDown(KeyboardEventArgs e)
+    {
+        // Enter envía; Shift+Enter agrega un salto de línea.
+        if (e.Key == "Enter" && !e.ShiftKey)
+        {
+            await SendAsync();
+        }
+    }
+
+    private void ClearChat()
+    {
+        _messages.Clear();
+        _input = string.Empty;
+        _sessionTokens = 0;
+    }
+
+    private async Task ScrollToBottomAsync()
+    {
+        await Task.Yield();
+        await JS.InvokeVoidAsync("chatScrollToBottom", "chatMessages");
+    }
+}

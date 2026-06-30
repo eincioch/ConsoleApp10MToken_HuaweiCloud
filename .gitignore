@@ -1,0 +1,43 @@
+# Build results
+[Bb]in/
+[Oo]bj/
+[Dd]ebug/
+[Rr]elease/
+x64/
+x86/
+build/
+bld/
+[Bb]uilds/
+
+# .NET
+project.lock.json
+project.fragment.lock.json
+artifacts/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+
+# Rider / VS / VS Code
+.vs/
+.idea/
+*.swp
+
+# Secretos / configuración local
+# La API Key vive aquí: NO debe subirse al repositorio.
+appsettings.Development.json
+appsettings.*.local.json
+*.env
+.env
+
+# Logs
+*.log
+debug-logs/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Ignore insiders AI rules
+.github/instructions/codacy.instructions.md
+

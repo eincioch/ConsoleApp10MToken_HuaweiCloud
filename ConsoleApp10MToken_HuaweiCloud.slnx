@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="ChatApp.Web/ChatApp.Web.csproj" />
+  <Project Path="ConsoleApp10MToken_HuaweiCloud/ConsoleApp10MToken_HuaweiCloud.csproj" />
+</Solution>
